@@ -52,3 +52,7 @@ belong to this project, so change one only when the user asks for a different
 standard. Only Oxlint loads `tools/oxlint/`, `@cloudflare/oxlint-config`,
 `@oxlint/plugins` and `oxlint-tsgolint`, so keep them even when a tool reports
 them unused.
+
+## Halo explainer
+- Benchmark records live verbatim in `src/lib/halo-results.ts`; no remote API, auth, database or model calls (user requirement, static explainer).
+- Cross-model views compare only indexed throughput (baseline = 100) because units differ per row.
