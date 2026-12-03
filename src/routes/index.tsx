@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
-import { HALO_RESULTS, indexedThroughput, niceAxisMax } from "../lib/halo-results";
+import { HALO_RESULTS, indexedThroughput, niceAxisMax, reproduceCommand } from "../lib/halo-results";
 import type { HaloResult } from "../lib/halo-results";
 
 export const Route = createFileRoute("/")({
@@ -144,7 +144,89 @@ function Detail({ r }: { r: HaloResult }) {
         </dd>
         <dt className="text-muted-foreground">Source</dt><dd>Measured by the team</dd>
       </dl>
+      <ReproduceCommand r={r} />
     </section>
+  );
+}
+
+function ReproduceCommand({ r }: { r: HaloResult }) {
+  const command = reproduceCommand(r);
+  const [status, setStatus] = useState<"idle" | "copied" | "selected">("idle");
+  const codeRef = useRef<HTMLElement | null>(null);
+  const timer = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timer.current !== null) {
+        clearTimeout(timer.current);
+      }
+    };
+  }, []);
+
+  function selectCommand(): void {
+    const node = codeRef.current;
+    const selection = window.getSelection();
+    if (node === null || selection === null) {
+      return;
+    }
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  function resetLater(): void {
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+    }
+    timer.current = window.setTimeout(() => {
+      setStatus("idle");
+    }, 2500);
+  }
+
+  async function copy(): Promise<void> {
+    let written = false;
+    if (navigator.clipboard !== undefined) {
+      try {
+        await navigator.clipboard.writeText(command);
+        written = true;
+      } catch {
+        written = false;
+      }
+    }
+    if (written) {
+      setStatus("copied");
+    } else {
+      selectCommand();
+      setStatus("selected");
+    }
+    resetLater();
+  }
+
+  return (
+    <div className="min-w-0 lg:col-span-2">
+      <h3 className="text-sm font-semibold">Reproduce in the public Halo image</h3>
+      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <code
+          ref={codeRef}
+          className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-lg border bg-muted px-3 py-2 font-mono text-xs"
+        >
+          {command}
+        </code>
+        <button
+          type="button"
+          onClick={() => {
+            void copy();
+          }}
+          className="shrink-0 rounded-lg border bg-card px-3 py-2 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring"
+        >
+          {status === "copied" ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <p className="mt-1 min-h-4 text-xs text-muted-foreground">
+        {status === "selected" ? "Copying is blocked here, so the command is selected — press Ctrl+C or Cmd+C." : ""}
+      </p>
+    </div>
   );
 }
 
